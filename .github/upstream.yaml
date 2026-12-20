@@ -6,7 +6,7 @@ sources:
   # commit is a week old.
   - name: MaikuB/flutter_local_notifications
     branch: https://github.com/MaikuB/flutter_local_notifications
-    pin: bafca3b8b20291cd4e38c4dc15d93303177ac809
+    pin: 0a569e9223400bb9ec55765afa51ef8a62b50a14
     lag_days: 7
     # The packages that the app takes from this fork.
     paths: [flutter_local_notifications_linux, flutter_local_notifications_web]

@@ -13,6 +13,33 @@ import 'handler.dart';
 import 'permission.dart';
 import 'utils.dart';
 
+/// Catches a stuck worker. Activation is normally sub-second; keep slack for
+/// slow devices, since a timeout makes initialize() return false.
+const Duration _serviceWorkerActivationTimeout = Duration(seconds: 4);
+
+// `v` busts the cached worker script; bump it to the pubspec version on
+// every worker change.
+const String _workerScript =
+    './assets/packages/flutter_local_notifications_web/web/notifications_service_worker.js?v=2.1.0';
+
+Future<void> _waitUntilActivated(ServiceWorkerRegistration registration) async {
+  final Stopwatch elapsed = Stopwatch()..start();
+  while (true) {
+    final ServiceWorker? worker =
+        registration.installing ?? registration.waiting ?? registration.active;
+    if (worker?.state == 'activated') {
+      return;
+    }
+    if (elapsed.elapsed > _serviceWorkerActivationTimeout) {
+      throw TimeoutException(
+        'Service worker not activated',
+        _serviceWorkerActivationTimeout,
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+}
+
 /// Called when a notification has been clicked.
 ///
 /// Notification clicks are handled by service workers. See `web/notification_service_worker.js`
@@ -23,7 +50,22 @@ import 'utils.dart';
 /// This function creates a [NotificationResponse] object and calls the user's
 /// callback they provided to [WebFlutterLocalNotificationsPlugin.initialize].
 void _handleNotificationClick(MessageEvent event) {
-  final JSNotificationData data = event.data as JSNotificationData;
+  // Other service workers can send messages on the same container.
+  final JSAny? rawData = event.data;
+  if (rawData == null || !rawData.isA<JSObject>()) {
+    return;
+  }
+  final JSObject object = rawData as JSObject;
+  if (object['id']?.isA<JSString>() != true) {
+    return;
+  }
+  for (final String field in <String>['action', 'payload', 'reply']) {
+    final JSAny? value = object[field];
+    if (value != null && !value.isA<JSString>()) {
+      return;
+    }
+  }
+  final JSNotificationData data = object as JSNotificationData;
   final NotificationResponse response = data.response;
   WebFlutterLocalNotificationsPlugin.instance?._userCallback?.call(response);
 }
@@ -42,6 +84,20 @@ class WebFlutterLocalNotificationsPlugin
 
   DidReceiveNotificationResponseCallback? _userCallback;
   ServiceWorkerRegistration? _registration;
+  Future<void>? _recovery;
+
+  Future<void> _recoverWorker(ServiceWorkerRegistration previous) async {
+    ServiceWorkerRegistration registration = previous;
+    if (previous.installing == null && previous.waiting == null) {
+      registration = await window.navigator.serviceWorker
+          .register(_workerScript.toJS)
+          .toDart;
+    }
+    await _waitUntilActivated(registration);
+    if (_registration == previous) {
+      _registration = registration;
+    }
+  }
 
   /// Whether the browser supports the Notification API.
   ///
@@ -74,10 +130,12 @@ class WebFlutterLocalNotificationsPlugin
         'permissions first',
       );
     } else if (_registration!.active == null) {
-      throw StateError(
-        'FlutterLocalNotifications.show(): There is no active service worker. '
-        'Call initialize() first',
-      );
+      // Site data can be cleared while the tab is open. Share recovery across
+      // concurrent calls and dispatch each notification only once.
+      _recovery ??= _recoverWorker(_registration!).whenComplete(() {
+        _recovery = null;
+      });
+      await _recovery;
     }
 
     // Warn if actions are used (they may not be supported in all browsers)
@@ -132,19 +190,15 @@ class WebFlutterLocalNotificationsPlugin
       // See: https://github.com/flutter/flutter/issues/145828
       final ServiceWorkerContainer serviceWorker =
           window.navigator.serviceWorker;
-      _registration = await serviceWorker.getRegistration().toDart;
-      const String jsPath =
-          './assets/packages/flutter_local_notifications_web/web/notifications_service_worker.js';
-
-      _registration = await serviceWorker.register(jsPath.toJS).toDart;
+      _registration = await serviceWorker.register(_workerScript.toJS).toDart;
 
       if (_registration == null) {
         throw StateError('Failed to register service worker');
       }
-      await _waitUntilActive(_registration!);
 
-      // Subscribe to messages from the service worker
       serviceWorker.onmessage = _handleNotificationClick.toJS;
+
+      await _waitUntilActivated(_registration!);
 
       return true;
     } catch (e) {
@@ -154,45 +208,6 @@ class WebFlutterLocalNotificationsPlugin
         name: 'flutter_local_notifications_web',
       );
       return false;
-    }
-  }
-
-  /// Waits until the worker of [registration] is active.
-  ///
-  /// On a first visit, register() resolves while the new worker is still
-  /// installing, and show() needs an active worker.
-  /// navigator.serviceWorker.ready cannot be used: it waits for a
-  /// registration whose scope covers the page, and this worker's scope is its
-  /// assets folder.
-  static Future<void> _waitUntilActive(
-    ServiceWorkerRegistration registration,
-  ) async {
-    final ServiceWorker? worker =
-        registration.installing ?? registration.waiting;
-    if (registration.active != null || worker == null) {
-      return;
-    }
-    final Completer<void> activated = Completer<void>();
-    void onStateChange([Event? _]) {
-      if (activated.isCompleted) {
-        return;
-      }
-      if (worker.state == 'activated') {
-        activated.complete();
-      } else if (worker.state == 'redundant') {
-        activated.completeError(
-          StateError('The service worker was discarded before it activated'),
-        );
-      }
-    }
-
-    final JSFunction listener = onStateChange.toJS;
-    worker.addEventListener('statechange', listener);
-    onStateChange();
-    try {
-      await activated.future;
-    } finally {
-      worker.removeEventListener('statechange', listener);
     }
   }
 

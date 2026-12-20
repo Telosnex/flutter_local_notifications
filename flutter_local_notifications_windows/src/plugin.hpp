@@ -7,10 +7,14 @@
 #include <winrt/Windows.UI.Notifications.h>
 
 #include "ffi_api.h"
+#include "worker.hpp"
 
 using std::optional;
 using std::string;
 using namespace winrt::Windows::UI::Notifications;
+
+/// Passed to the app when pressing a notification launches it, the same as the Windows App SDK.
+constexpr wchar_t kNotificationActivatedArgument[] = L"----AppNotificationActivated:";
 
 /// The C++ container object for WinRT handles.
 ///
@@ -30,17 +34,28 @@ struct NativePlugin {
   /// For more details, see https://learn.microsoft.com/en-us/windows/win32/shell/appids
   winrt::hstring aumid;
 
-  /// The API responsible for showing notifications. Null if [isReady] is false.
-  optional<ToastNotifier> notifier;
-
-  /// The API responsible for querying shown notifications. Null if [isReady] is false.
-  optional<ToastNotificationHistory> history;
+  /// The group assigned to notifications when [hasIdentity] is false, needed to remove them by tag.
+  /// Empty when no group was given or [hasIdentity] is true.
+  winrt::hstring group;
 
   /// A callback to run when a notification is pressed, when the app is or is not running.
   NativeNotificationCallback callback;
 
+  /// The cookie from `CoRegisterClassObject`. Zero until the callback is registered.
+  DWORD registration = 0;
+
+  /// Owns the apartment every WinRT handle above was created in. See [NotificationWorker].
+  NotificationWorker worker;
+
   NativePlugin() {}
-  ~NativePlugin() {}
+
+  // [worker] is destroyed first and tears its apartment down, so everything created
+  // in that apartment is released on the worker beforehand.
+  ~NativePlugin() {
+    worker.invoke([this] {
+      if (registration != 0) CoRevokeClassObject(registration);
+    });
+  }
 
   /// Registers the given [callback] to run when a notification is pressed.
   bool registerApp(
