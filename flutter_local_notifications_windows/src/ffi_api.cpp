@@ -1,6 +1,7 @@
 #include <windows.h>  // <-- This must be the first Windows header
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Data.Xml.Dom.h>
+#include <functional>
 #include <memory>
 
 #include <optional>
@@ -87,39 +88,51 @@ static void removeScheduled(NativePlugin* plugin, const winrt::hstring* tag) {
   for (const auto& notification : matches) notifier.RemoveFromSchedule(notification);
 }
 
-bool showNotification(NativePlugin* plugin, int id, char* xml, NativeStringMap bindings) {
+// Queues [job] and reports how it ended to [onResult], which is called exactly once unless
+// this returns false.
+static bool postWithResult(
+  NativePlugin* plugin, NativeResultCallback onResult, std::function<void()> job
+) {
+  return plugin->worker.post([plugin, onResult, job = std::move(job)] {
+    int32_t result = S_OK;
+    try {
+      if (!plugin->isReady) winrt::throw_hresult(E_FAIL);
+      job();
+    } catch (winrt::hresult_error const& error) {
+      result = error.code();
+    } catch (...) {
+      result = E_FAIL;
+    }
+    onResult(result);
+  });
+}
+
+bool showNotification(
+  NativePlugin* plugin, int id, char* xml, NativeStringMap bindings, NativeResultCallback onResult
+) {
   // Parsing is local, so a malformed document is still reported to the caller.
   if (!isValidXml(xml)) return false;
   const string xmlCopy(xml);
   const auto bindingsCopy = copyMap(bindings);
-  plugin->worker.post([plugin, id, xmlCopy, bindingsCopy] {
-    if (!plugin->isReady) return;
+  return postWithResult(plugin, onResult, [plugin, id, xmlCopy, bindingsCopy] {
     XmlDocument doc;
-    try {
-      doc.LoadXml(winrt::to_hstring(xmlCopy));
-    } catch (winrt::hresult_error error) {
-      return;
-    }
+    doc.LoadXml(winrt::to_hstring(xmlCopy));
     ToastNotification notification(doc);
     notification.Tag(winrt::to_hstring(id));
     if (!plugin->group.empty()) notification.Group(plugin->group);
     notification.Data(dataFromPairs(bindingsCopy));
     createToastNotifier(plugin).Show(notification);
   });
-  return true;
 }
 
-bool scheduleNotification(NativePlugin* plugin, int id, char* xml, int64_t time) {
+bool scheduleNotification(
+  NativePlugin* plugin, int id, char* xml, int64_t time, NativeResultCallback onResult
+) {
   if (!isValidXml(xml)) return false;
   const string xmlCopy(xml);
-  plugin->worker.post([plugin, id, xmlCopy, time] {
-    if (!plugin->isReady) return;
+  return postWithResult(plugin, onResult, [plugin, id, xmlCopy, time] {
     XmlDocument doc;
-    try {
-      doc.LoadXml(winrt::to_hstring(xmlCopy));
-    } catch (winrt::hresult_error error) {
-      return;
-    }
+    doc.LoadXml(winrt::to_hstring(xmlCopy));
     const auto tag = winrt::to_hstring(id);
     removeScheduled(plugin, &tag);
     const auto deliveryTime = winrt::clock::from_time_t(time);
@@ -136,7 +149,6 @@ bool scheduleNotification(NativePlugin* plugin, int id, char* xml, int64_t time)
     if (!plugin->group.empty()) notification.Group(plugin->group);
     createToastNotifier(plugin).AddToSchedule(notification);
   });
-  return true;
 }
 
 NativeUpdateResult updateNotification(NativePlugin* plugin, int id, NativeStringMap bindings) {

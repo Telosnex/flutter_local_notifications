@@ -68,6 +68,9 @@ typedef void (*NativeNotificationCallback)(NativeLaunchDetails details);
 /// A callback that is run once, with whether [init] succeeded.
 typedef void (*NativeInitCallback)(bool success);
 
+/// A callback that is run once, with the HRESULT of showing or scheduling a notification.
+typedef void (*NativeResultCallback)(int32_t hresult);
+
 // See: https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.notificationupdateresult
 typedef enum NativeUpdateResult {
   success = 0,
@@ -104,12 +107,19 @@ FFI_PLUGIN_EXPORT bool init(
 
 /// Shows the XML as a notification with the given ID. See [updateNotification] for details on
 /// bindings.
+///
+/// Returns immediately; [onResult] reports whether Windows accepted the notification. Returns
+/// false, and never calls [onResult], if the XML is invalid or the work could not be queued.
 FFI_PLUGIN_EXPORT bool showNotification(
-  NativePlugin* plugin, int id, char* xml, NativeStringMap bindings
+  NativePlugin* plugin, int id, char* xml, NativeStringMap bindings, NativeResultCallback onResult
 );
 
 /// Schedules the notification at the given signed 64-bit Unix timestamp in seconds.
-FFI_PLUGIN_EXPORT bool scheduleNotification(NativePlugin* plugin, int id, char* xml, int64_t time);
+///
+/// Reports its result in the same way as [showNotification].
+FFI_PLUGIN_EXPORT bool scheduleNotification(
+  NativePlugin* plugin, int id, char* xml, int64_t time, NativeResultCallback onResult
+);
 
 /// Updates a notification with the provided bindings after it's been shown.
 ///

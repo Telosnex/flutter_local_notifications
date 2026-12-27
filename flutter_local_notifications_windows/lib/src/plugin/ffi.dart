@@ -366,6 +366,48 @@ class FlutterLocalNotificationsWindows extends WindowsNotificationsBase {
     );
   }
 
+  /// Calls [start] and waits for Windows to accept or reject the notification.
+  ///
+  /// Throws the result of [invalid] if [start] returns false, in which case the
+  /// callback is never run.
+  Future<void> _waitForResult(
+    bool Function(Arena arena, NativeResultCallback onResult) start, {
+    required Object Function() invalid,
+  }) async {
+    if (!_isReady) {
+      throw StateError(
+        'Flutter Local Notifications must be initialized before use',
+      );
+    }
+    final Completer<int> completer = Completer<int>();
+    final NativeCallable<NativeResultCallbackFunction> onResult =
+        NativeCallable<NativeResultCallbackFunction>.listener(
+          (int hresult) => completer.complete(hresult),
+        );
+    final int hresult;
+    try {
+      // Native code copies the arguments before it returns.
+      if (!using((Arena arena) => start(arena, onResult.nativeFunction))) {
+        throw invalid();
+      }
+      hresult = await completer.future;
+    } finally {
+      onResult.close();
+    }
+    if (hresult < 0) {
+      final String code = hresult.toUnsigned(32).toRadixString(16);
+      throw Exception(
+        'Windows rejected the notification (HRESULT 0x${code.toUpperCase().padLeft(8, '0')})',
+      );
+    }
+  }
+
+  static Exception _invalidNotification() =>
+      Exception('Flutter Local Notifications could not show notification');
+
+  static ArgumentError _invalidXml() =>
+      ArgumentError('Flutter Local Notifications: Invalid XML');
+
   @override
   Future<void> show({
     required int id,
@@ -373,59 +415,43 @@ class FlutterLocalNotificationsWindows extends WindowsNotificationsBase {
     String? body,
     String? payload,
     WindowsNotificationDetails? notificationDetails,
-  }) async => using((Arena arena) {
-    if (!_isReady) {
-      throw StateError(
-        'Flutter Local Notifications must be initialized before use',
-      );
-    }
+  }) => _waitForResult((Arena arena, NativeResultCallback onResult) {
     final Map<String, String> bindings = <String, String>{
       if (notificationDetails != null) ...notificationDetails.bindings,
       for (final WindowsProgressBar progressBar
           in notificationDetails?.progressBars ?? <WindowsProgressBar>[])
         ...progressBar.data,
     };
-    final NativeStringMap nativeMap = bindings.toNativeMap(arena);
     final String xml = notificationToXml(
       title: title,
       body: body,
       payload: payload,
       notificationDetails: notificationDetails,
     );
-    final bool result = _bindings.showNotification(
+    return _bindings.showNotification(
       _plugin,
       id,
       xml.toNativeUtf8(allocator: arena),
-      nativeMap,
+      bindings.toNativeMap(arena),
+      onResult,
     );
-    if (!result) {
-      throw Exception(
-        'Flutter Local Notifications could not show notification',
-      );
-    }
-  });
+  }, invalid: _invalidNotification);
 
   @override
   Future<void> showRawXml({
     required int id,
     required String xml,
     Map<String, String> bindings = const <String, String>{},
-  }) async => using((Arena arena) {
-    if (!_isReady) {
-      throw StateError(
-        'Flutter Local Notifications must be initialized before use',
-      );
-    }
-    final bool result = _bindings.showNotification(
+  }) => _waitForResult(
+    (Arena arena, NativeResultCallback onResult) => _bindings.showNotification(
       _plugin,
       id,
       xml.toNativeUtf8(allocator: arena),
       bindings.toNativeMap(arena),
-    );
-    if (!result) {
-      throw ArgumentError('Flutter Local Notifications: Invalid XML');
-    }
-  });
+      onResult,
+    ),
+    invalid: _invalidXml,
+  );
 
   @override
   bool isValidXml(String xml) => using((Arena arena) {
@@ -442,58 +468,45 @@ class FlutterLocalNotificationsWindows extends WindowsNotificationsBase {
     String? payload,
     DateTimeComponents? matchDateTimeComponents,
     WindowsNotificationDetails? notificationDetails,
-  }) async => using((Arena arena) {
-    if (!_isReady) {
-      throw StateError(
-        'Flutter Local Notifications must be initialized before use',
-      );
-    }
-    if (scheduledDate.isBefore(DateTime.now())) {
-      throw ArgumentError(
-        'Flutter Local Notifications cannot'
-        ' schedule notifications in the past',
-      );
-    }
-    final String xml = notificationToXml(
+  }) => _schedule(
+    id,
+    scheduledDate,
+    () => notificationToXml(
       title: title,
       body: body,
       payload: payload,
       notificationDetails: notificationDetails,
-    );
-    final int secondsSinceEpoch = scheduledDate.millisecondsSinceEpoch ~/ 1000;
-    _bindings.scheduleNotification(
-      _plugin,
-      id,
-      xml.toNativeUtf8(allocator: arena),
-      secondsSinceEpoch,
-    );
-  });
+    ),
+    invalid: _invalidNotification,
+  );
 
   @override
   Future<void> zonedScheduleRawXml({
     required int id,
     required String xml,
     required TZDateTime scheduledDate,
-  }) async => using((Arena arena) {
-    if (!_isReady) {
-      throw StateError(
-        'Flutter Local Notifications must be initialized before use',
-      );
-    }
+  }) => _schedule(id, scheduledDate, () => xml, invalid: _invalidXml);
+
+  Future<void> _schedule(
+    int id,
+    TZDateTime scheduledDate,
+    String Function() buildXml, {
+    required Object Function() invalid,
+  }) => _waitForResult((Arena arena, NativeResultCallback onResult) {
     if (scheduledDate.isBefore(DateTime.now())) {
       throw ArgumentError(
         'Flutter Local Notifications cannot'
         ' schedule notifications in the past',
       );
     }
-    final int secondsSinceEpoch = scheduledDate.millisecondsSinceEpoch ~/ 1000;
-    _bindings.scheduleNotification(
+    return _bindings.scheduleNotification(
       _plugin,
       id,
-      xml.toNativeUtf8(allocator: arena),
-      secondsSinceEpoch,
+      buildXml().toNativeUtf8(allocator: arena),
+      scheduledDate.millisecondsSinceEpoch ~/ 1000,
+      onResult,
     );
-  });
+  }, invalid: invalid);
 
   @override
   Future<NotificationUpdateResult> updateBindings({

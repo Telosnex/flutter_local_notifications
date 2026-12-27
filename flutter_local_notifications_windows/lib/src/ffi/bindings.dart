@@ -145,13 +145,17 @@ class NotificationsPluginBindings {
 
   /// Shows the XML as a notification with the given ID. See [updateNotification] for details on
   /// bindings.
+  ///
+  /// Returns immediately; [onResult] reports whether Windows accepted the notification. Returns
+  /// false, and never calls [onResult], if the XML is invalid or the work could not be queued.
   bool showNotification(
     ffi.Pointer<NativePlugin> plugin,
     int id,
     ffi.Pointer<pkg_ffi.Utf8> xml,
     NativeStringMap bindings,
+    NativeResultCallback onResult,
   ) {
-    return _showNotification(plugin, id, xml, bindings);
+    return _showNotification(plugin, id, xml, bindings, onResult);
   }
 
   late final _showNotificationPtr =
@@ -162,6 +166,7 @@ class NotificationsPluginBindings {
             ffi.Int,
             ffi.Pointer<pkg_ffi.Utf8>,
             NativeStringMap,
+            NativeResultCallback,
           )
         >
       >('showNotification');
@@ -172,17 +177,21 @@ class NotificationsPluginBindings {
           int,
           ffi.Pointer<pkg_ffi.Utf8>,
           NativeStringMap,
+          NativeResultCallback,
         )
       >();
 
   /// Schedules the notification at the given signed 64-bit Unix timestamp in seconds.
+  ///
+  /// Reports its result in the same way as [showNotification].
   bool scheduleNotification(
     ffi.Pointer<NativePlugin> plugin,
     int id,
     ffi.Pointer<pkg_ffi.Utf8> xml,
     int time,
+    NativeResultCallback onResult,
   ) {
-    return _scheduleNotification(plugin, id, xml, time);
+    return _scheduleNotification(plugin, id, xml, time, onResult);
   }
 
   late final _scheduleNotificationPtr =
@@ -193,6 +202,7 @@ class NotificationsPluginBindings {
             ffi.Int,
             ffi.Pointer<pkg_ffi.Utf8>,
             ffi.Int64,
+            NativeResultCallback,
           )
         >
       >('scheduleNotification');
@@ -203,6 +213,7 @@ class NotificationsPluginBindings {
           int,
           ffi.Pointer<pkg_ffi.Utf8>,
           int,
+          NativeResultCallback,
         )
       >();
 
@@ -413,6 +424,13 @@ typedef DartNativeInitCallbackFunction = void Function(bool success);
 /// A callback that is run once, with whether [init] succeeded.
 typedef NativeInitCallback =
     ffi.Pointer<ffi.NativeFunction<NativeInitCallbackFunction>>;
+
+typedef NativeResultCallbackFunction = ffi.Void Function(ffi.Int32 hresult);
+typedef DartNativeResultCallbackFunction = void Function(int hresult);
+
+/// A callback that is run once, with the HRESULT of showing or scheduling a notification.
+typedef NativeResultCallback =
+    ffi.Pointer<ffi.NativeFunction<NativeResultCallbackFunction>>;
 
 /// See: https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.notificationupdateresult
 enum NativeUpdateResult {

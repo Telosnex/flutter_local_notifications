@@ -3,14 +3,15 @@
 #include <cstdint>
 
 template <typename Function> struct ScheduleTimestamp;
-template <typename Result, typename Plugin, typename Id, typename Xml, typename Time>
-struct ScheduleTimestamp<Result (*)(Plugin, Id, Xml, Time)> {
+template <
+  typename Result, typename Plugin, typename Id, typename Xml, typename Time, typename Callback>
+struct ScheduleTimestamp<Result (*)(Plugin, Id, Xml, Time, Callback)> {
   using Type = Time;
 };
 using Timestamp = ScheduleTimestamp<decltype(&scheduleNotification)>::Type;
 static int64_t receivedTime = 0;
 
-bool scheduleNotification(NativePlugin*, int, char*, Timestamp time) {
+bool scheduleNotification(NativePlugin*, int, char*, Timestamp time, NativeResultCallback) {
   receivedTime = time;
   return true;
 }

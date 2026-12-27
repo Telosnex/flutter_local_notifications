@@ -15,7 +15,13 @@ void main() {
       expect(
         T,
         NativeFunction<
-          Bool Function(Pointer<NativePlugin>, Int, Pointer<Utf8>, Int64)
+          Bool Function(
+            Pointer<NativePlugin>,
+            Int,
+            Pointer<Utf8>,
+            Int64,
+            NativeResultCallback,
+          )
         >,
       );
       return fixture.lookup<T>(name);
@@ -35,7 +41,7 @@ void main() {
       7258118400,
     ]) {
       expect(
-        bindings.scheduleNotification(nullptr, 1, nullptr, seconds),
+        bindings.scheduleNotification(nullptr, 1, nullptr, seconds, nullptr),
         isTrue,
       );
       expect(captured(), seconds);
