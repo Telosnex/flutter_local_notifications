@@ -35,7 +35,7 @@ extension on DateTime {
 /// Converts a [WindowsNotificationDetails] to XML
 extension DetailsToXml on WindowsNotificationDetails {
   /// Builds all relevant XML parts under the root `<toast>` element.
-  void buildXml(XmlBuilder builder) {
+  void buildXml(XmlNodeBuilder builder) {
     if (actions.length > 5) {
       throw ArgumentError(
         'WindowsNotificationDetails can only have up to 5 actions',
@@ -69,7 +69,7 @@ extension DetailsToXml on WindowsNotificationDetails {
   /// Generates the `<binding>` element of the notification.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-binding
-  void generateBinding(XmlBuilder builder) {
+  void generateBinding(XmlNodeBuilder builder) {
     if (subtitle != null) {
       builder.element('text', nest: subtitle);
     }

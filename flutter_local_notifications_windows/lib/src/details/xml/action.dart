@@ -1,4 +1,5 @@
 import 'package:xml/xml.dart';
+
 import '../notification_action.dart';
 
 /// Converts a [WindowsAction] to XML
@@ -6,7 +7,7 @@ extension ActionToXml on WindowsAction {
   /// Serializes this notification action as Windows-compatible XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-action#syntax
-  void buildXml(XmlBuilder builder) {
+  void buildXml(XmlNodeBuilder builder) {
     builder.element(
       'action',
       attributes: <String, String>{

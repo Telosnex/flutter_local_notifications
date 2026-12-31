@@ -1,3 +1,7 @@
+## Unreleased
+
+* **Breaking change**: Requires Flutter 3.50 and Dart 3.14. Windows toast XML now uses `XmlNodeBuilder` from `xml` 7.4.
+
 ## [4.1.0]
 
 * Enabled feature parity for Windows apps without package identity. Requires passing a `groupName` to `WindowsInitializationSettings`. Thanks to the PR from [Joel Jothiprakasam](https://github.com/jjoelj)

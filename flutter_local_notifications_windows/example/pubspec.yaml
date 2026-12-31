@@ -3,8 +3,8 @@ description: Integration tests of flutter_local_notifications_windows.
 publish_to: none
 
 environment:
-  sdk: ^3.10.0
-  flutter: ">=3.38.1"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:

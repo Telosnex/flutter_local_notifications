@@ -14,7 +14,7 @@ String notificationToXml({
   String? payload,
   WindowsNotificationDetails? notificationDetails,
 }) {
-  final XmlBuilder builder = XmlBuilder();
+  final XmlNodeBuilder builder = XmlNodeBuilder();
   builder.element(
     'toast',
     attributes: <String, String>{

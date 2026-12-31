@@ -7,7 +7,7 @@ extension ProgressBarToXml on WindowsProgressBar {
   /// Serializes this progress bar to Windows-compatible XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-progress
-  void buildXml(XmlBuilder builder) => builder.element(
+  void buildXml(XmlNodeBuilder builder) => builder.element(
     'progress',
     attributes: <String, String>{
       'status': status,

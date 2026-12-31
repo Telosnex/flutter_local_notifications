@@ -7,7 +7,7 @@ extension TextToXml on WindowsNotificationText {
   /// Serializes this text to Windows-compatible XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-text
-  void buildXml(XmlBuilder builder) => builder.element(
+  void buildXml(XmlNodeBuilder builder) => builder.element(
     'text',
     attributes: <String, String>{
       'lang': ?languageCode,

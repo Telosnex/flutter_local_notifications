@@ -11,7 +11,7 @@ extension RowToXml on WindowsRow {
   /// Serializes this group to XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-group
-  void buildXml(XmlBuilder builder) => builder.element(
+  void buildXml(XmlNodeBuilder builder) => builder.element(
     'group',
     nest: () {
       for (final WindowsColumn column in columns) {

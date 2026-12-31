@@ -7,7 +7,7 @@ extension ImageToXml on WindowsImage {
   /// Serializes this image to Windows-compatible XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-image
-  void buildXml(XmlBuilder builder) {
+  void buildXml(XmlNodeBuilder builder) {
     builder.element(
       'image',
       attributes: <String, String>{

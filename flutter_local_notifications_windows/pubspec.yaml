@@ -5,8 +5,8 @@ homepage: https://github.com/MaikuB/flutter_local_notifications/tree/master/flut
 issue_tracker: https://github.com/MaikuB/flutter_local_notifications/issues
 
 environment:
-  sdk: ^3.12.0
-  flutter: ">=3.44.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
@@ -15,7 +15,7 @@ dependencies:
   flutter_local_notifications_platform_interface: ^13.0.0
   meta: ^1.11.0
   timezone: ^0.11.0
-  xml: ">=6.5.0 <8.0.0"
+  xml: ^7.4.0
 
 dev_dependencies:
   ffigen: ^20.1.1

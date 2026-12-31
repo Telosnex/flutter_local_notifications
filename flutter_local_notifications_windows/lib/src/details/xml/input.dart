@@ -7,7 +7,7 @@ extension TextInputToXml on WindowsTextInput {
   /// Serializes this input to Windows-compatible XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-input
-  void buildXml(XmlBuilder builder) => builder.element(
+  void buildXml(XmlNodeBuilder builder) => builder.element(
     'input',
     attributes: <String, String>{
       'id': id,
@@ -23,7 +23,7 @@ extension SelectionInputToXml on WindowsSelectionInput {
   /// Serializes this input to Windows-compatible XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-input
-  void buildXml(XmlBuilder builder) => builder.element(
+  void buildXml(XmlNodeBuilder builder) => builder.element(
     'input',
     attributes: <String, String>{
       'id': id,
@@ -44,7 +44,7 @@ extension SelectionToXml on WindowsSelection {
   /// Serializes this selection to Windows-compatible XML.
   ///
   /// See: https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-selection
-  void buildXml(XmlBuilder builder) => builder.element(
+  void buildXml(XmlNodeBuilder builder) => builder.element(
     'selection',
     attributes: <String, String>{'id': id, 'content': content},
   );

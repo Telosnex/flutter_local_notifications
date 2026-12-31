@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+
 import '../../flutter_local_notifications_windows.dart';
 
 /// A text or image element in a Windows notification.
